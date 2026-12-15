@@ -28,9 +28,22 @@ function mgEl(tag, cls, text) {
 
 const MG_SHORT_CLIP = 60;   // seconds: ads and previews are not offered
 
-// Collects the qualities of everything playing on the page, best first.
-async function mgCollect(tabId) {
-  const { items = [] } = await chrome.runtime.sendMessage({ cmd: "list", tabId });
+// What ties a <video> (or { poster, currentSrc } of one) to its stream: long numbers in its
+// poster and address (Twitter: ext_tw_video_thumb/<id>/… and ext_tw_video/<id>/…), and its
+// own address when it plays a file directly.
+function mgVideoHint(v) {
+  if (!v) return null;
+  const src = /^https?:/.test(v.currentSrc || "") ? v.currentSrc.split(/[?#]/)[0] : "";
+  const ids = [...new Set(`${v.poster || ""} ${src}`.match(/\d{8,}/g) || [])];
+  return ids.length || src ? { ids, src } : null;
+}
+
+// Collects the qualities of everything playing on the page, best first. With a hint, only
+// the streams of that video, when any of them is listed (pages like Twitter play many).
+async function mgCollect(tabId, hint) {
+  let { items = [] } = await chrome.runtime.sendMessage({ cmd: "list", tabId });
+  const mine = hint ? items.filter((x) => x.id === hint.src || hint.ids.some((n) => x.id.includes(n))) : [];
+  if (mine.length) items = mine;
   const ask = (id) => chrome.runtime.sendMessage({ cmd: "probe", tabId, id }).catch(() => ({ error: "x" }));
   const probeAll = (list) => Promise.all(list.map(async (item) => ({ id: item.id, r: await ask(item.id) })));
   // Playlists first: a master playlist lists its variants itself, so those are not analysed
@@ -39,7 +52,8 @@ async function mgCollect(tabId) {
   const covered = new Set(results.flatMap(({ id, r }) => (r.variants || []).filter((v) => v !== id)));
   results.push(...await probeAll(items.filter((x) => !x.master && x.kind !== "File" && !covered.has(x.id))));
   results.push(...await probeAll(items.filter((x) => x.kind === "File")));
-  results = results.filter(({ r }) => !r.error && r.options?.length && !(r.duration && r.duration < MG_SHORT_CLIP));
+  // The video the user pointed at is offered even when short.
+  results = results.filter(({ r }) => !r.error && r.options?.length && (mine.length || !(r.duration && r.duration < MG_SHORT_CLIP)));
   if (!results.length) {
     const r = await ask("page");   // nothing on the network (YouTube & co.): the site extractor
     if (!r.error && r.options?.length) results.push({ id: "page", r });
@@ -57,14 +71,14 @@ async function mgCollect(tabId) {
 }
 
 // onPicked: called after a quality was sent (the in-page menu closes itself then).
-async function mgRenderPanel(root, tabId, onPicked) {
+async function mgRenderPanel(root, tabId, onPicked, hint) {
   root.textContent = "";
   root.append(mgEl("div", "mg-head", "Download this video"));
   const busy = mgEl("div", "mg-note mg-busy", "Looking for the video…");
   root.append(busy);
   let options = [];
   try {
-    options = await mgCollect(tabId);
+    options = await mgCollect(tabId, hint);
   } catch {}
   busy.remove();
   if (!options.length) {

@@ -30,8 +30,27 @@ async function initSettings(tab) {
   refresh();
 }
 
+// The video most on screen (a playing one first), in any frame of the tab: { poster, currentSrc }.
+async function shownVideo(tabId) {
+  const found = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: () => {
+      let best = null;
+      for (const v of document.querySelectorAll("video")) {
+        const r = v.getBoundingClientRect();
+        const area = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) *
+          Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+        const score = area * (v.paused ? 1 : 4);
+        if (area && (!best || score > best.score)) best = { score, poster: v.poster, currentSrc: v.currentSrc };
+      }
+      return best;
+    },
+  }).catch(() => []);
+  return found.map((f) => f.result).filter(Boolean).sort((a, b) => b.score - a.score)[0] || null;
+}
+
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   initSettings(tab);
-  mgRenderPanel(document.getElementById("list"), tab.id, () => window.close());
+  mgRenderPanel(document.getElementById("list"), tab.id, () => window.close(), mgVideoHint(await shownVideo(tab.id)));
 })();
