@@ -1,0 +1,15 @@
+[workspace]
+members = ["engine", "src-tauri"]
+resolver = "2"
+
+# Line numbers are enough for backtraces; full debug info made target\debug grow to ~15 GB
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

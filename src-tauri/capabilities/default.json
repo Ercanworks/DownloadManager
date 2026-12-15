@@ -1,0 +1,6 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "windows": ["main", "dl-*", "add-*", "links-*", "series"],
+  "permissions": ["core:default", "core:window:allow-set-size", "core:window:allow-close", "core:window:allow-set-title", "core:window:allow-set-focus"]
+}

@@ -1,0 +1,6 @@
+<!-- Download Manager logo, the source of the app and extension icons: an arrow coming down onto the drive line. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" rx="24" fill="#141516"/>
+  <path d="M54 24v38M38 47l16 16 16-16" fill="none" stroke="#F7F8F8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 81h44" stroke="#2A72C9" stroke-width="8" stroke-linecap="round"/>
+</svg>

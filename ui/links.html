@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download links</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .lk-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+    .lk-bar { display: flex; align-items: center; gap: 10px; }
+    .lk-bar input[type=search] { flex: 1; }
+    .lk-page { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+    .lk-list { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); background: var(--surface); border-radius: 6px; }
+    .lk-list table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .lk-list th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    .lk-list td { padding: 3px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lk-list td.url { color: var(--muted); }
+    .lk-list tr:hover td { background: var(--row-hover); }
+    .lk-buttons { display: flex; align-items: center; gap: 8px; }
+  </style>
+</head>
+<body class="lk">
+  <section class="lk-body">
+    <p class="lk-page" id="lk-page"></p>
+    <div class="lk-bar">
+      <select id="lk-type" class="select">
+        <option value="">All file types</option>
+        <option value="video">Video</option>
+        <option value="audio">Music</option>
+        <option value="archive">Compressed</option>
+        <option value="document">Documents</option>
+        <option value="program">Programs</option>
+        <option value="image">Pictures</option>
+      </select>
+      <label class="check" style="margin:0"><input id="lk-hide-pages" type="checkbox" checked> Hide web pages</label>
+      <input id="lk-search" type="search" placeholder="Filter by name or address" spellcheck="false">
+    </div>
+    <div class="lk-list">
+      <table>
+        <colgroup><col style="width:30px"><col style="width:34%"><col style="width:70px"><col></colgroup>
+        <thead><tr><th><input type="checkbox" id="lk-all" title="Check all"></th><th>Name</th><th>Type</th><th>Address</th></tr></thead>
+        <tbody id="lk-rows"></tbody>
+      </table>
+    </div>
+    <p class="form-error" id="lk-error" hidden></p>
+    <div class="lk-buttons">
+      <span id="lk-count" class="hint" style="margin:0"></span>
+      <span class="spacer"></span>
+      <select id="lk-queue" title="Queue for Download Later" hidden></select>
+      <button id="lk-later">Download Later</button>
+      <button id="lk-start" class="primary">Download</button>
+      <button id="lk-cancel">Cancel</button>
+    </div>
+  </section>
+  <script src="common.js"></script>
+  <script src="links.js"></script>
+</body>
+</html>

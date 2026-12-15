@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="pw">
+  <div class="pw-tabs">
+    <button class="pw-tab active" id="tab-title" data-tab="view-progress">Download status</button>
+    <button class="pw-tab" id="tab-options" data-tab="view-options">Options</button>
+  </div>
+
+  <section class="pw-body" id="view-options" hidden>
+    <label class="pw-check"><input type="checkbox" id="o-limit-on"> Maximum download speed for this file</label>
+    <div class="pw-opt-row"><input id="o-limit-kb" type="number" min="1" style="width:90px"> KB/sec</div>
+    <label for="o-done" class="pw-label">When this download finishes</label>
+    <select id="o-done" class="select">
+      <option value="">Do nothing</option>
+      <option value="open">Open the file</option>
+      <option value="folder">Open the folder</option>
+      <option value="exit">Exit Download Manager</option>
+      <option value="sleep">Put the computer to sleep</option>
+      <option value="shutdown">Turn off the computer</option>
+    </select>
+    <p class="hint">The speed limit is kept for this file when it is stopped and resumed.</p>
+  </section>
+
+  <section class="pw-body" id="view-progress">
+    <div class="pw-url" id="p-url"></div>
+    <dl class="pw-grid">
+      <dt>Status</dt><dd id="p-status"></dd>
+      <dt>File size</dt><dd id="p-size"></dd>
+      <dt>Downloaded</dt><dd id="p-done"></dd>
+      <dt>Transfer rate</dt><dd id="p-rate"></dd>
+      <dt>Time left</dt><dd id="p-eta"></dd>
+      <dt>Resume capability</dt><dd id="p-resume"></dd>
+    </dl>
+    <div class="pw-bar" id="p-bar"><i></i></div>
+    <div class="pw-buttons">
+      <button id="p-details">Show details &gt;&gt;</button>
+      <span class="spacer"></span>
+      <button id="p-pause">Pause</button>
+      <button id="p-cancel">Cancel</button>
+    </div>
+    <div class="pw-details" id="p-detail-box" hidden>
+      <canvas id="p-seg"></canvas>
+      <div class="pw-conns">
+        <table>
+          <colgroup><col style="width:44px"><col style="width:120px"><col></colgroup>
+          <thead><tr><th class="num">N.</th><th class="num">Downloaded</th><th>Info</th></tr></thead>
+          <tbody id="p-conns"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="pw-body" id="view-done" hidden>
+    <div class="pw-done-title"><img id="c-icon" alt="">Download complete</div>
+    <dl class="pw-grid">
+      <dt>Downloaded</dt><dd id="c-size"></dd>
+      <dt>Address</dt><dd id="c-url"></dd>
+      <dt>The file saved as</dt><dd id="c-path"></dd>
+    </dl>
+    <div class="pw-buttons">
+      <span class="spacer"></span>
+      <button class="primary" id="c-open">Open</button>
+      <button id="c-folder">Open folder</button>
+      <button id="c-close">Close</button>
+    </div>
+  </section>
+
+  <script src="common.js"></script>
+  <script src="progress.js"></script>
+</body>
+</html>

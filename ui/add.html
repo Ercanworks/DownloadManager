@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download File Info</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="pw fi">
+  <section class="fi-body">
+    <div class="fi-row">
+      <label for="fi-url">URL</label>
+      <input id="fi-url" type="text" readonly spellcheck="false">
+    </div>
+    <div class="fi-row">
+      <label for="fi-cat">Category</label>
+      <select id="fi-cat">
+        <option value="">General</option>
+        <option>Compressed</option>
+        <option>Documents</option>
+        <option>Music</option>
+        <option>Programs</option>
+        <option>Video</option>
+      </select>
+      <span class="fi-size" id="fi-size"></span>
+    </div>
+    <div class="fi-row">
+      <label for="fi-path">Save As</label>
+      <input id="fi-path" type="text" spellcheck="false">
+      <button id="fi-browse" title="Choose folder">…</button>
+    </div>
+    <div class="fi-row">
+      <label for="fi-desc">Description</label>
+      <input id="fi-desc" type="text" spellcheck="false">
+    </div>
+    <div class="fi-row" id="fi-sum-row" hidden>
+      <label for="fi-sum">Checksum</label>
+      <input id="fi-sum" type="text" spellcheck="false" placeholder="Optional: MD5, SHA-1, SHA-256 or SHA-512 the file must match">
+    </div>
+    <div class="fi-note" id="fi-note" hidden>
+      <span id="fi-note-text"></span>
+      <span id="fi-note-actions"></span>
+    </div>
+    <p class="form-error" id="fi-error" hidden></p>
+    <div class="pw-buttons fi-buttons">
+      <span class="spacer"></span>
+      <select id="fi-queue" title="Queue for Download Later" hidden></select>
+      <button id="fi-later">Download Later</button>
+      <button id="fi-start" class="primary">Start Download</button>
+      <button id="fi-cancel">Cancel</button>
+    </div>
+  </section>
+  <script src="common.js"></script>
+  <script src="add.js"></script>
+</body>
+</html>

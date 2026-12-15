@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="menubar" id="menubar">
+    <div class="menu-root" data-menu="tasks">Tasks</div>
+    <div class="menu-root" data-menu="file">File</div>
+    <div class="menu-root" data-menu="downloads">Downloads</div>
+    <div class="menu-root" data-menu="view">View</div>
+    <div class="menu-root" data-menu="help">Help</div>
+  </nav>
+
+  <header class="toolbar">
+    <button id="tb-add" data-icon="add">Add URL</button>
+    <button id="tb-resume" data-icon="play">Resume</button>
+    <button id="tb-stop" data-icon="stop">Stop</button>
+    <button id="tb-stopall" data-icon="stopall">Stop All</button>
+    <button id="tb-delete" data-icon="trash">Delete</button>
+    <button id="tb-delcompleted" data-icon="trashdone">Delete Completed</button>
+    <button id="tb-options" data-icon="settings">Options</button>
+    <button id="tb-scheduler" data-icon="clock">Scheduler</button>
+    <button id="tb-qstart" data-icon="qstart">Start Queue</button>
+    <button id="tb-qstop" data-icon="qstop">Stop Queue</button>
+    <button id="tb-series" data-icon="series">Series</button>
+    <span class="spacer"></span>
+    <input id="search" type="search" placeholder="Search name, address, page or folder" spellcheck="false">
+  </header>
+
+  <div class="main">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-title">Categories</div>
+      <button class="cat" data-filter="all"><span class="twisty">▾</span><i data-icon="folder"></i>All Downloads<span class="count"></span></button>
+      <button class="cat sub" data-filter="cat:archive"><i data-icon="folder"></i>Compressed<span class="count"></span></button>
+      <button class="cat sub" data-filter="cat:document"><i data-icon="folder"></i>Documents<span class="count"></span></button>
+      <button class="cat sub" data-filter="cat:audio"><i data-icon="folder"></i>Music<span class="count"></span></button>
+      <button class="cat sub" data-filter="cat:program"><i data-icon="folder"></i>Programs<span class="count"></span></button>
+      <button class="cat sub" data-filter="cat:video"><i data-icon="folder"></i>Video<span class="count"></span></button>
+      <button class="cat sub" data-filter="cat:other"><i data-icon="folder"></i>Other<span class="count"></span></button>
+      <button class="cat" data-filter="unfinished"><span class="twisty"></span><i data-icon="folderopen"></i>Unfinished<span class="count"></span></button>
+      <button class="cat" data-filter="finished"><span class="twisty"></span><i data-icon="foldercheck"></i>Finished<span class="count"></span></button>
+      <button class="cat" data-filter="error"><span class="twisty"></span><i data-icon="folderx"></i>Failed<span class="count"></span></button>
+      <div class="side-title side-gap">Queues</div>
+      <button class="cat" data-filter="queue"><span class="twisty"></span><i data-icon="queue"></i>Main download queue<span class="count"></span></button>
+      <div id="queue-cats"></div>
+    </aside>
+
+    <section class="content">
+      <div class="table-wrap" id="table-wrap">
+        <table id="list">
+          <colgroup>
+            <col class="c-name"><col class="c-size"><col class="c-status"><col class="c-eta">
+            <col class="c-rate"><col class="c-date"><col class="c-desc">
+          </colgroup>
+          <thead>
+            <tr>
+              <th data-sort="name">File Name</th>
+              <th data-sort="size" class="num">Size</th>
+              <th data-sort="status">Status</th>
+              <th class="num">Time left</th>
+              <th data-sort="speed" class="num">Transfer rate</th>
+              <th data-sort="added">Last Try Date</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div id="empty" class="empty" hidden>
+          <div class="empty-icon" data-icon="download"></div>
+          <p>No downloads</p>
+          <small>Add a URL, paste a link with Ctrl+V or use the browser extension.</small>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="statusbar">
+    <span id="st-active"></span>
+    <span id="st-speed"></span>
+    <span id="st-bridge" class="st-warn" hidden></span>
+  </footer>
+
+  <dialog id="dlg-add">
+    <form method="dialog">
+      <h2>Enter new address to download</h2>
+      <label for="add-urls">Address</label>
+      <textarea id="add-urls" rows="3" spellcheck="false" placeholder="https://"></textarea>
+      <p class="hint">Several addresses (one per line) are added to the list directly. A browser's "Copy as cURL" command is also accepted.</p>
+      <p class="form-error" id="add-error" hidden></p>
+      <div class="actions">
+        <button type="submit" class="primary" id="add-ok">OK</button>
+        <button type="button" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-settings">
+    <form method="dialog">
+      <h2>Options</h2>
+      <label for="set-dir">Default download folder</label>
+      <div class="row">
+        <input id="set-dir" type="text" spellcheck="false">
+        <button type="button" id="set-browse">Browse…</button>
+      </div>
+      <div class="grid2">
+        <div>
+          <label for="set-max">Simultaneous downloads</label>
+          <input id="set-max" type="number" min="1" max="20">
+        </div>
+        <div>
+          <label for="set-conn">Connections per download</label>
+          <input id="set-conn" type="number" min="1" max="32">
+        </div>
+      </div>
+      <label class="check"><input id="set-autostart" type="checkbox"> Launch Download Manager on Windows startup</label>
+      <label class="check"><input id="set-clipboard" type="checkbox"> Monitor the clipboard for download links</label>
+      <label class="check"><input id="set-catdirs" type="checkbox"> Save files into category folders (Video, Music, Compressed, …)</label>
+      <label class="check"><input id="set-progress" type="checkbox"> Show download progress window</label>
+      <label class="check"><input id="set-complete" type="checkbox"> Show download complete dialog</label>
+      <p class="hint">Changes to the connection count apply to downloads started afterwards.</p>
+      <h3 class="section">Browser downloads</h3>
+      <label for="set-except">Don't take over downloads from these sites (separate with spaces; * is a wildcard; a site includes its subdomains)</label>
+      <textarea id="set-except" rows="2" spellcheck="false" placeholder="example.com *.cdn-*.net"></textarea>
+      <p class="hint">Hold Alt while clicking a link to let the browser download it once.</p>
+      <label for="set-sitedirs">Save files from these sites to their own folder (one per line: site = folder)</label>
+      <textarea id="set-sitedirs" rows="2" spellcheck="false" placeholder="nowtv.com.tr = F:\Diziler"></textarea>
+      <h3 class="section">IP rotation</h3>
+      <label class="check"><input id="set-rotate" type="checkbox"> Spread video downloads over a proxy pool (one proxy per connection)</label>
+      <label for="set-proxy-src">Proxy list address (download link or text file)</label>
+      <input id="set-proxy-src" type="text" spellcheck="false" placeholder="https://proxy.webshare.io/api/v2/proxy/list/download/…">
+      <label for="set-proxy-list">Proxies (one per line: host:port, host:port:user:pass or http://user:pass@host:port)</label>
+      <textarea id="set-proxy-list" rows="3" spellcheck="false"></textarea>
+      <p class="hint" id="set-proxy-status"></p>
+      <p class="form-error" id="set-error" hidden></p>
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary" id="set-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-proxy-ask">
+    <form method="dialog">
+      <h2>Server limits your IP address</h2>
+      <p id="pa-text"></p>
+      <p class="hint">Downloading through a proxy list spreads the requests over several IP addresses. Enter the list's download address (for example from Webshare) or paste proxies, one per line. This question is asked only once; IP rotation can be changed later in Options.</p>
+      <label for="pa-src">Proxy list address (download link or text file)</label>
+      <input id="pa-src" type="text" spellcheck="false" placeholder="https://proxy.webshare.io/api/v2/proxy/list/download/…">
+      <label for="pa-list">Proxies</label>
+      <textarea id="pa-list" rows="3" spellcheck="false" placeholder="host:port:user:pass"></textarea>
+      <p class="form-error" id="pa-error" hidden></p>
+      <div class="actions">
+        <button type="button" id="pa-no">No, keep waiting</button>
+        <button type="submit" class="primary" id="pa-ok">Use proxies</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-confirm">
+    <form method="dialog">
+      <h2 id="cf-title"></h2>
+      <p id="cf-text"></p>
+      <label class="check" id="cf-check-row"><input id="cf-check" type="checkbox"> <span id="cf-check-text"></span></label>
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="danger" id="cf-ok"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-batch">
+    <form method="dialog">
+      <h2>Add batch download</h2>
+      <label for="b-url">Address with a wildcard (*), for example https://example.com/file*.zip</label>
+      <input id="b-url" type="text" spellcheck="false">
+      <div class="grid3">
+        <div><label for="b-from">From</label><input id="b-from" type="text" value="1"></div>
+        <div><label for="b-to">To</label><input id="b-to" type="text" value="10"></div>
+        <div><label for="b-width">Wildcard size</label><input id="b-width" type="number" min="1" max="8" value="1"></div>
+      </div>
+      <p class="hint" id="b-preview"></p>
+      <p class="form-error" id="b-error" hidden></p>
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="button" id="b-later">Download Later</button>
+        <button type="submit" class="primary">Start Download</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-scheduler">
+    <form method="dialog">
+      <h2>Scheduler</h2>
+      <div class="sched-row">
+        <select id="sc-queue" class="select" style="flex:1"></select>
+        <button type="button" id="sc-new">New queue</button>
+        <button type="button" id="sc-del">Delete</button>
+      </div>
+      <div class="sched-row" id="sc-name-row">
+        <label for="sc-name" style="margin:0;min-width:150px">Queue name</label>
+        <input id="sc-name" type="text" spellcheck="false" style="flex:1">
+      </div>
+      <div class="sched-row">
+        <label class="check"><input id="sc-start-on" type="checkbox"> Start download at</label>
+        <input id="sc-start" type="time">
+      </div>
+      <div class="sched-days" id="sc-days">
+        <label class="check"><input type="checkbox" id="sc-daily"> Every day</label>
+        <label class="check"><input type="checkbox" value="0"> Mon</label>
+        <label class="check"><input type="checkbox" value="1"> Tue</label>
+        <label class="check"><input type="checkbox" value="2"> Wed</label>
+        <label class="check"><input type="checkbox" value="3"> Thu</label>
+        <label class="check"><input type="checkbox" value="4"> Fri</label>
+        <label class="check"><input type="checkbox" value="5"> Sat</label>
+        <label class="check"><input type="checkbox" value="6"> Sun</label>
+      </div>
+      <div class="sched-row">
+        <label class="check"><input id="sc-stop-on" type="checkbox"> Stop download at</label>
+        <input id="sc-stop" type="time">
+      </div>
+      <div class="sched-row">
+        <label for="sc-conc" style="margin:0;min-width:150px">Download at the same time</label>
+        <input id="sc-conc" type="number" min="1" max="20" style="width:70px"> <span>file(s) per server</span>
+      </div>
+      <label for="sc-done">When all downloads in the queue have finished</label>
+      <select id="sc-done" class="select">
+        <option value="none">Do nothing</option>
+        <option value="exit">Exit Download Manager</option>
+        <option value="sleep">Put the computer to sleep</option>
+        <option value="shutdown">Turn off the computer</option>
+      </select>
+      <p class="hint">"Download Later" puts files into the queue chosen in "Download File Info".</p>
+      <div class="actions">
+        <button type="button" id="sc-now">Start Now</button>
+        <span class="spacer"></span>
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-limit">
+    <form method="dialog">
+      <h2>Speed Limiter</h2>
+      <label class="check"><input id="lim-on" type="checkbox"> Turn on the speed limiter</label>
+      <label for="lim-kb">Maximum download speed (KB/sec, all downloads together)</label>
+      <input id="lim-kb" type="number" min="1" max="1000000">
+      <div class="actions">
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-about">
+    <form method="dialog">
+      <h2>About Download Manager</h2>
+      <p>Download Manager 1.0<br>Multi-connection downloads with resume, browser integration, video download, scheduler and speed limiter.</p>
+      <div class="actions"><button type="submit" class="primary">Close</button></div>
+    </form>
+  </dialog>
+
+  <div id="menu" class="menu" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="common.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

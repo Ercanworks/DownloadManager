@@ -1,0 +1,15 @@
+target/
+release/
+extension.zip
+
+# Binaries that are downloaded or built (see README)
+bin/*.exe
+bin/python/
+build-tools/src/
+
+# Local notes
+CLAUDE.md
+OTURUM_NOTLARI.md
+_yedek_tasarim/
+
+__pycache__/

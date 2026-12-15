@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Series download</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body.sd { overflow: auto; user-select: text; }
+    .sd-body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+    .sd-form { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 12px; align-items: start;
+               padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); }
+    .sd-form > label { padding-top: 4px; }
+    .sd-form .short { width: 160px; }
+    .sd-form .hint { margin: 3px 0 0; color: var(--muted); }
+    .sd-buttons { grid-column: 2; display: flex; gap: 6px; }
+    #recipe { color: var(--accent); }
+    #recipe a { color: var(--err); margin-left: 6px; cursor: pointer; text-decoration: underline; }
+    #summary { margin: 0; color: var(--muted); }
+    .sd-list { flex: 1; min-height: 160px; overflow: auto; border: 1px solid var(--border); background: var(--bg); }
+    .sd-list table { table-layout: auto; }
+    .sd-list td { padding: 3px 6px; vertical-align: top; border-bottom: 1px solid var(--border); }
+    .sd-list td.ep { white-space: nowrap; font-weight: 600; }
+    .sd-list td.url { color: var(--muted); font-size: 11px; word-break: break-all; }
+    .ok { color: var(--ok); } .err { color: var(--err); } .miss { color: var(--warn); } .learn { color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body class="sd">
+  <div class="sd-body">
+    <p class="hint" style="margin:0;color:var(--muted)">Each episode page is opened in Chrome (a small window of the Download Manager extension), its player is started,
+      and the video is added to the main download queue (the whole season at once; the queue downloads one episode at a time).</p>
+    <form id="form" class="sd-form">
+      <label for="template">Episode URL</label>
+      <div>
+        <input id="template" type="text" required spellcheck="false" placeholder="https://site.com/bolum/show-{season}-sezon-{episode}-bolum">
+        <p class="hint">Paste any episode's URL as it is (the season/episode numbers are found and shown before
+          starting), or write <b>{season}</b> and <b>{episode}</b> yourself; <b>{episode:02}</b> pads to 01, 02 …</p>
+      </div>
+      <label for="others">Other sites (optional)</label>
+      <div>
+        <textarea id="others" rows="2" spellcheck="false" placeholder="https://another-site.com/show/1-sezon/1-bolum"></textarea>
+        <p class="hint">The same show on other sites, one episode URL per line. Episodes are taken from the sites in turn
+          (so one server is not asked for all of them), and an episode a site does not have is taken from another.</p>
+      </div>
+      <label for="seasons">Seasons</label>
+      <div><input id="seasons" type="text" class="short" value="1"><p class="hint">1 · 1-3 · 2- (until a season is not found)</p></div>
+      <label for="episodes">Episodes</label>
+      <div><input id="episodes" type="text" class="short" value="1-"><p class="hint">1-10 · 5 · 1- (until an episode is not found)</p></div>
+      <label for="quality">Quality</label>
+      <div><select id="quality" class="short">
+        <option value="best">Best available</option>
+        <option value="1080">Up to 1080p</option>
+        <option value="720">Up to 720p</option>
+        <option value="480">Up to 480p</option>
+        <option value="360">Up to 360p</option>
+        <option value="audio">Audio only (MP3)</option>
+      </select></div>
+      <label for="dir">Save to (optional)</label>
+      <div class="row-browse"><input id="dir" type="text" spellcheck="false" placeholder="empty = the download folder (Video)">
+        <button type="button" id="dir-browse">Browse…</button></div>
+      <label for="name">File name (optional)</label>
+      <div><input id="name" type="text" spellcheck="false" placeholder="Show S{season:02}E{episode:02}"><p class="hint">Empty = the page title</p></div>
+      <label for="play">Play button (optional)</label>
+      <div><input id="play" type="text" spellcheck="false" placeholder="empty = learn it from you on the first episode">
+        <p class="hint" id="recipe"></p>
+        <p class="hint">Normally leave this empty. Only for a CSS selector of the site's play button written by hand.</p></div>
+      <label for="wait">Wait for the video</label>
+      <div><input id="wait" type="number" class="short" min="15" max="300" value="60"><p class="hint">seconds per episode (pre-roll ads can delay the real video)</p></div>
+      <div class="sd-buttons"><button id="start" type="submit" class="primary">Start</button><button id="stop" type="button" disabled>Stop</button></div>
+    </form>
+    <p id="summary"></p>
+    <div class="sd-list">
+      <table>
+        <thead><tr><th>Episode</th><th>Status</th><th>Page</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+  <script src="series_url.js"></script>
+  <script src="series.js"></script>
+</body>
+</html>

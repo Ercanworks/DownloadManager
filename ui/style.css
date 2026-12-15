@@ -1,0 +1,432 @@
+/* TapDesk's look on the IDM layout: neutral grey surfaces, one blue (#2a72c9) for the main action and the
+   selection, 6 px controls, 10 px menus and dialogs. Windows sizes (14/20 text, 32 px controls) and the
+   Windows light/dark setting stay. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f2f2f3, #1c1c1e);         /* window */
+  --surface: light-dark(#ffffff, #252528);    /* list, panels, dialogs */
+  --surface-2: light-dark(#f7f7f8, #2a2a2d);  /* dialog button strip */
+  --layer: light-dark(#ffffff, #2e2e32);      /* focused field */
+  --chrome: var(--bg);
+  --flyout: light-dark(#ffffff, #2a2a2d);
+  --border: light-dark(#e3e3e6, #34343a);
+  --divider: light-dark(#e3e3e6, #34343a);
+  --stroke: light-dark(#cfcfd4, #46464d);
+  --stroke-bottom: var(--stroke);
+  --stroke-strong: light-dark(#cfcfd4, #46464d);
+  --fill: light-dark(#ffffff, #2e2e32);
+  --fill-hover: color-mix(in srgb, var(--fill), var(--text) 6%);
+  --fill-pressed: color-mix(in srgb, var(--fill), var(--text) 10%);
+  --subtle-hover: light-dark(rgb(0 0 0 / .045), rgb(255 255 255 / .06));
+  --subtle-pressed: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .1));
+  --text: light-dark(#1b1b1d, #f2f2f3);
+  --muted: light-dark(#5e5e66, #a9a9b1);
+  --text-3: light-dark(#8a8a92, #7c7c85);
+  --disabled: light-dark(rgb(0 0 0 / .36), rgb(255 255 255 / .36));
+  --accent: #2a72c9;
+  --accent-hover: light-dark(#2365b3, #3a82d8);
+  --accent-text: #ffffff;                       /* text on an accent fill */
+  --accent-fg: light-dark(#2365b3, #78acea);    /* accent-coloured text */
+  --accent-soft: light-dark(rgb(42 114 201 / .10), rgb(42 114 201 / .18));
+  --row-hover: var(--subtle-hover);
+  --row-sel: var(--accent-soft);
+  --ok: light-dark(#18794e, #4cc38a);
+  --warn: light-dark(#9d5d00, #f0b429);
+  --err: light-dark(#c42b1c, #ff8a80);
+  --bar-bg: light-dark(#e3e3e6, #34343a);
+  --bar-fill: var(--accent);
+  --marker: var(--text);
+  --shadow: 0 8px 24px rgb(0 0 0 / .22);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / .3);
+  --smoke: rgb(0 0 0 / .35);
+  --scroll: light-dark(rgb(0 0 0 / .35), rgb(255 255 255 / .3));
+  --r-control: 6px;
+  --r-panel: 10px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+::selection { background: var(--accent); color: var(--accent-text); }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* Every digit the same width: changing numbers do not shift the text around them. */
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+body { display: flex; flex-direction: column; user-select: none; cursor: default; }
+button, input, textarea, select { font: inherit; color: inherit; }
+svg { display: block; }
+svg.ic { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- controls ---------- */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  min-width: 80px;
+  padding: 0 12px;
+  border: 1px solid var(--stroke);
+  border-bottom-color: var(--stroke-bottom);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  white-space: nowrap;
+}
+button:hover:not(:disabled) { background: var(--fill-hover); }
+button:active:not(:disabled) { background: var(--fill-pressed); color: var(--muted); border-bottom-color: var(--stroke); }
+button:disabled { color: var(--disabled); }
+button.primary { background: var(--accent); border-color: transparent; color: var(--accent-text); }
+button.primary { font-weight: 600; }
+button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { background: var(--accent-hover); }
+button.primary:disabled { background: var(--fill); color: var(--disabled); border-color: var(--stroke); }
+button.danger { background: var(--err); border-color: transparent; color: var(--accent-text); }
+button svg { width: 16px; height: 16px; flex: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+input[type=text], input[type=search], input[type=number], textarea, select, input[type=time] {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  outline: none;
+  user-select: text;
+}
+input:hover:not(:focus):not([readonly]), textarea:hover:not(:focus), select:hover { background: var(--fill-hover); }
+textarea { height: auto; padding: 6px 10px; resize: vertical; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+input:focus, textarea:focus, select:focus {
+  background: var(--layer);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+input[readonly] { background: transparent; border-color: var(--stroke); color: var(--muted); }
+select { padding-right: 4px; }
+select option { background: var(--flyout); color: var(--text); }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); }
+
+/* ---------- menu bar ---------- */
+.menubar { display: flex; gap: 2px; padding: 4px 6px 0; background: var(--bg); }
+.menu-root { padding: var(--r-control) 10px; border-radius: var(--r-control); }
+.menu-root:hover, .menu-root.open { background: var(--subtle-hover); }
+
+/* ---------- command bar: icon over label, like a Windows 11 app's command bar ---------- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px 6px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.toolbar > button {
+  flex-direction: column;
+  gap: 3px;
+  min-width: 60px;
+  height: 52px;
+  padding: 6px 8px 4px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  line-height: 16px;
+}
+.toolbar > button svg { width: 20px; height: 20px; }
+.toolbar > button:hover:not(:disabled) { background: var(--subtle-hover); }
+.toolbar > button:active:not(:disabled) { background: var(--subtle-pressed); }
+.toolbar .sep { width: 1px; height: 32px; margin: 0 4px; background: var(--divider); }
+.toolbar .spacer { flex: 1; }
+.toolbar #search { width: 240px; }
+
+/* ---------- layout ---------- */
+.main { flex: 1; display: flex; min-height: 0; }
+
+/* Navigation pane */
+.sidebar { width: 210px; flex: none; padding: 4px 4px 8px; overflow: auto; background: var(--bg); }
+.side-title { padding: 10px 12px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.side-gap { margin-top: 8px; }
+.cat {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 1px 0;
+  padding: 0 10px 0 6px;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+}
+.cat.sub { padding-left: 26px; }
+.cat .twisty { width: 12px; color: var(--text-3); font-size: 9px; text-align: center; }
+.cat i svg { width: 16px; height: 16px; }
+.cat .qname { overflow: hidden; text-overflow: ellipsis; }
+.cat .count { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cat:hover:not(:disabled) { background: var(--subtle-hover); }
+.cat:active:not(:disabled) { background: var(--subtle-pressed); }
+.cat.active { background: var(--subtle-hover); }
+.cat.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* The list sits on a card with the top-left corner rounded, as in File Explorer. */
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--divider);
+  border-left: 1px solid var(--divider);
+  border-top-left-radius: var(--r-panel);
+}
+.table-wrap { flex: 1; overflow: auto; position: relative; padding: 0 4px; }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+col.c-name { width: auto; }
+col.c-size { width: 90px; }
+col.c-status { width: 120px; }
+col.c-eta { width: 96px; }
+col.c-rate { width: 104px; }
+col.c-date { width: 130px; }
+col.c-desc { width: 18%; }
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 8px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--divider);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+thead th + th { box-shadow: inset 1px 0 0 transparent; }
+thead tr:hover th + th { box-shadow: inset 1px 0 0 var(--divider); }
+thead th[data-sort]:hover { background: var(--subtle-hover); color: var(--text); }
+thead th.sorted { color: var(--text); }
+thead th.sorted::after { content: " \2228"; font-size: 10px; color: var(--muted); }
+thead th.sorted.asc::after { content: " \2227"; }
+th.num { text-align: right; }
+.col-grip { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
+
+tbody td {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+tbody tr:hover td { background: var(--row-hover); }
+tbody tr.sel td { background: var(--row-sel); }
+tbody tr td:first-child { border-radius: 4px 0 0 4px; }
+tbody tr td:last-child { border-radius: 0 4px 4px 0; }
+tbody tr.sel td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.num { text-align: right; }
+
+.name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.name span { overflow: hidden; text-overflow: ellipsis; }
+img.ficon { flex: none; width: 16px; height: 16px; }
+img.ficon:not([src]), img.ficon[src=""] { visibility: hidden; }
+
+.st.state-error { color: var(--err); }
+.st.state-paused, .st.state-queued { color: var(--muted); }
+.st.state-completed { color: var(--muted); }
+
+.empty { display: none !important; }
+
+.statusbar {
+  display: flex;
+  gap: 16px;
+  padding: 4px 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--divider);
+  border-top: 1px solid var(--divider);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.statusbar .st-warn { margin-left: auto; color: var(--warn); }
+
+/* ---------- dialogs (Windows 11 ContentDialog) ---------- */
+dialog {
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-dialog);
+  overflow: auto;
+}
+dialog::backdrop { background: var(--smoke); }
+dialog form { padding: 24px 24px 0; }
+dialog h2 { margin: 0 0 12px; font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+dialog label { display: block; margin: 12px 0 6px; }
+dialog label.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+dialog p { margin: 0 0 6px; }
+dialog .row { display: flex; gap: 8px; }
+dialog .row button { flex: none; min-width: 0; }
+dialog .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+dialog .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.hint, dialog .hint { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 16px; }
+dialog .actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 24px -24px 0;
+  padding: 24px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--divider);
+}
+dialog .actions button { min-width: 120px; }
+dialog .actions .spacer { flex: 1; }
+.form-error { color: var(--err); white-space: pre-line; margin-top: 8px !important; user-select: text; }
+dialog .select { width: 100%; }
+dialog input[type=time] { width: 110px; }
+dialog h3.section { margin: 20px 0 4px; padding-top: 16px; border-top: 1px solid var(--divider); font-size: 14px; font-weight: 600; }
+.sched-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.sched-row label.check { margin: 0; min-width: 160px; }
+.sched-days { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 8px 0 2px 26px; }
+.sched-days label.check { margin: 0; }
+
+/* ---------- context and drop-down menus (MenuFlyout) ---------- */
+.menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-panel);
+  background: var(--flyout);
+  box-shadow: var(--shadow);
+}
+.menu button {
+  width: 100%;
+  height: 30px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+}
+.menu button:hover:not(:disabled) { background: var(--subtle-hover); }
+.menu button:active:not(:disabled) { background: var(--subtle-pressed); }
+.menu button .key { margin-left: auto; padding-left: 24px; color: var(--muted); font-size: 12px; }
+.menu hr { border: 0; border-top: 1px solid var(--divider); margin: 4px -4px; }
+
+/* InfoBar-like notice */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  max-width: 70vw;
+  padding: 10px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-panel);
+  background: var(--flyout);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+/* ---------- download progress window ---------- */
+body.pw { background: var(--bg); }
+.pw-tabs { display: flex; gap: 4px; padding: 8px 12px 4px; }
+.pw-tab {
+  position: relative;
+  padding: 4px 12px;
+  border-radius: var(--r-control);
+}
+button.pw-tab { min-width: 0; height: 32px; border: 0; background: transparent; color: var(--muted); }
+button.pw-tab:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
+button.pw-tab.active { color: var(--text); font-weight: 600; }
+button.pw-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 16px;
+  height: 3px;
+  margin-left: -8px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.pw-check { display: flex; align-items: center; gap: 8px; }
+.pw-opt-row { display: flex; align-items: center; gap: 8px; padding-left: 26px; }
+.pw-label { margin-top: 8px; }
+.pw-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  margin: 0 12px 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-panel);
+}
+.pw-url { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; user-select: text; }
+.pw-grid { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 0; }
+.pw-grid dt { color: var(--muted); }
+.pw-grid dd { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.pw-grid dd.err { color: var(--err); white-space: normal; }
+.pw-bar { height: 6px; margin: 4px 0; border-radius: 3px; background: var(--bar-bg); overflow: hidden; }
+.pw-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--bar-fill); transition: width .2s linear; }
+.pw-buttons { display: flex; gap: 8px; align-items: center; }
+.pw-buttons .spacer { flex: 1; }
+.pw-details { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.pw-details canvas { width: 100%; height: 12px; border-radius: 4px; }
+.pw-conns { flex: 1; overflow: auto; max-height: 150px; border: 1px solid var(--divider); border-radius: 4px; }
+.pw-conns thead th { height: 26px; }
+.pw-conns td { height: 24px; }
+.pw-done-title { display: flex; align-items: center; gap: 12px; font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.pw-done-title img { width: 32px; height: 32px; }
+
+/* ---------- Download File Info window ---------- */
+body.fi { background: var(--bg); }
+.fi-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.fi-row { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 8px; }
+.fi-row > label { color: var(--muted); }
+.fi-row select { width: 180px; }
+.fi-size { justify-self: end; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fi-row #fi-browse { width: 32px; min-width: 32px; padding: 0; }
+.fi-buttons { margin-top: auto; padding-top: 4px; }
+.fi-buttons select { width: auto; }
+.fi-note { display: flex; align-items: center; gap: 8px; color: var(--warn); }
+.fi-note span { flex: 1; }
+.fi-note button { min-width: 0; }
+
+/* Series window: a folder field with its Browse button */
+.row-browse { display: flex; gap: 8px; }
+.row-browse input { flex: 1; min-width: 0; }
+.row-browse button { flex: none; }

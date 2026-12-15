@@ -1,0 +1,84 @@
+// IDM-style quality menu, shared by the icon on video players and the toolbar popup:
+// only the qualities of the video ("MP4 1920x1080 (275.0 MB)"), nothing technical.
+// Picking one opens Download Manager's "Download File Info" window.
+const MG_CSS = `
+.mg-panel { font: 13px "Segoe UI", sans-serif; color: #e8e8e8; background: #202124; text-align: left;
+            border: 1px solid #3a3b3e; border-radius: 6px; overflow: hidden; }
+.mg-head { padding: 7px 12px; font-weight: 600; font-size: 12px; color: #c9c9c9; background: #2a2b2e;
+           border-bottom: 1px solid #3a3b3e; }
+.mg-item { display: block; width: 100%; padding: 7px 12px; border: 0; background: none; color: inherit;
+           font: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-item:hover { background: #2f6fd0; color: #fff; }
+.mg-note { padding: 9px 12px; color: #a8a8a8; font-size: 12px; }
+.mg-busy::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px;
+                   border: 2px solid #666; border-top-color: #4b8bf5; border-radius: 50%; animation: mg-spin .8s linear infinite; }
+@keyframes mg-spin { to { transform: rotate(360deg); } }
+.mg-foot { display: flex; justify-content: flex-end; padding: 5px 10px; border-top: 1px solid #3a3b3e; }
+.mg-link { font: 12px "Segoe UI", sans-serif; color: #8fb6ee; background: none; border: 0; cursor: pointer; padding: 0; }
+.mg-link:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
+`;
+
+function mgEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const MG_SHORT_CLIP = 60;   // seconds: ads and previews are not offered
+
+// Collects the qualities of everything playing on the page, best first.
+async function mgCollect(tabId) {
+  const { items = [] } = await chrome.runtime.sendMessage({ cmd: "list", tabId });
+  const ask = (id) => chrome.runtime.sendMessage({ cmd: "probe", tabId, id }).catch(() => ({ error: "x" }));
+  const probeAll = (list) => Promise.all(list.map(async (item) => ({ id: item.id, r: await ask(item.id) })));
+  // Playlists first: a master playlist lists its variants itself, so those are not analysed
+  // separately (that would read the video stream and take long).
+  let results = await probeAll(items.filter((x) => x.master));
+  const covered = new Set(results.flatMap(({ id, r }) => (r.variants || []).filter((v) => v !== id)));
+  results.push(...await probeAll(items.filter((x) => !x.master && x.kind !== "File" && !covered.has(x.id))));
+  results.push(...await probeAll(items.filter((x) => x.kind === "File")));
+  results = results.filter(({ r }) => !r.error && r.options?.length && !(r.duration && r.duration < MG_SHORT_CLIP));
+  if (!results.length) {
+    const r = await ask("page");   // nothing on the network (YouTube & co.): the site extractor
+    if (!r.error && r.options?.length) results.push({ id: "page", r });
+  }
+  const seen = new Set();
+  const options = [];
+  for (const { id, r } of results) {
+    for (const option of r.options) {
+      if (seen.has(option.label)) continue;
+      seen.add(option.label);
+      options.push({ id, option: { ...option, title: r.title || "" } });
+    }
+  }
+  return options.sort((a, b) => (!!a.option.audio - !!b.option.audio) || (b.option.height || 0) - (a.option.height || 0));
+}
+
+// onPicked: called after a quality was sent (the in-page menu closes itself then).
+async function mgRenderPanel(root, tabId, onPicked) {
+  root.textContent = "";
+  root.append(mgEl("div", "mg-head", "Download this video"));
+  const busy = mgEl("div", "mg-note mg-busy", "Looking for the video…");
+  root.append(busy);
+  let options = [];
+  try {
+    options = await mgCollect(tabId);
+  } catch {}
+  busy.remove();
+  if (!options.length) {
+    root.append(mgEl("div", "mg-note", "No downloadable video was found. Start the video and try again."));
+    return;
+  }
+  for (const { id, option } of options) {
+    const item = mgEl("button", "mg-item", option.label);
+    item.title = option.label;
+    item.onclick = async () => {
+      item.disabled = true;
+      await chrome.runtime.sendMessage({ cmd: "download", tabId, id, option }).catch(() => {});
+      onPicked?.();
+    };
+    root.append(item);
+  }
+}
