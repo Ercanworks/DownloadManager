@@ -28,23 +28,37 @@ function mgEl(tag, cls, text) {
 
 const MG_SHORT_CLIP = 60;   // seconds: ads and previews are not offered
 
-// What ties a <video> (or { poster, currentSrc } of one) to its stream: long numbers in its
-// poster and address (Twitter: ext_tw_video_thumb/<id>/… and ext_tw_video/<id>/…), and its
-// own address when it plays a file directly.
+// What the page tells about a <video>: its poster and address, and on TikTok the address of
+// its own page (the feed stays on /foryou and plays blob: addresses; the player's wrapper
+// is "xgwrapper-0-<video id>").
+function mgVideoFacts(v) {
+  const id = /(^|\.)tiktok\.com$/.test(location.hostname) && v.closest("[id^='xgwrapper-']")?.id.match(/-(\d{15,})$/);
+  return { poster: v.poster, currentSrc: v.currentSrc, page: id ? `https://www.tiktok.com/@/video/${id[1]}` : "" };
+}
+
+// What ties a video (mgVideoFacts) to its stream: long numbers in its poster and address
+// (Twitter: ext_tw_video_thumb/<id>/… and ext_tw_video/<id>/…), its own address when it
+// plays a file directly, or its own page.
 function mgVideoHint(v) {
   if (!v) return null;
   const src = /^https?:/.test(v.currentSrc || "") ? v.currentSrc.split(/[?#]/)[0] : "";
   const ids = [...new Set(`${v.poster || ""} ${src}`.match(/\d{8,}/g) || [])];
-  return ids.length || src ? { ids, src } : null;
+  return ids.length || src || v.page ? { ids, src, page: v.page || "" } : null;
 }
 
 // Collects the qualities of everything playing on the page, best first. With a hint, only
-// the streams of that video, when any of them is listed (pages like Twitter play many).
+// that video: its own page when known, else its streams when any of them is listed (pages
+// like Twitter play many).
 async function mgCollect(tabId, hint) {
+  const ask = (id) => chrome.runtime.sendMessage({ cmd: "probe", tabId, id }).catch(() => ({ error: "x" }));
+  if (hint?.page) {
+    const id = "page|" + hint.page;
+    const r = await ask(id);
+    if (!r.error && r.options?.length) return mgOptions([{ id, r }]);
+  }
   let { items = [] } = await chrome.runtime.sendMessage({ cmd: "list", tabId });
   const mine = hint ? items.filter((x) => x.id === hint.src || hint.ids.some((n) => x.id.includes(n))) : [];
   if (mine.length) items = mine;
-  const ask = (id) => chrome.runtime.sendMessage({ cmd: "probe", tabId, id }).catch(() => ({ error: "x" }));
   const probeAll = (list) => Promise.all(list.map(async (item) => ({ id: item.id, r: await ask(item.id) })));
   // Playlists first: a master playlist lists its variants itself, so those are not analysed
   // separately (that would read the video stream and take long).
@@ -58,6 +72,11 @@ async function mgCollect(tabId, hint) {
     const r = await ask("page");   // nothing on the network (YouTube & co.): the site extractor
     if (!r.error && r.options?.length) results.push({ id: "page", r });
   }
+  return mgOptions(results);
+}
+
+// The qualities of the analysed streams, each label once, best first.
+function mgOptions(results) {
   const seen = new Set();
   const options = [];
   for (const { id, r } of results) {

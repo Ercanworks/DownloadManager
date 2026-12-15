@@ -171,11 +171,13 @@ async function getItems(tabId) {
     .sort((a, b) => b.master - a.master || (a.kind === "File") - (b.kind === "File") || b.size - a.size);
 }
 
-// What the app needs to analyze/download an item ("page" = the tab itself, via the site extractor)
+// What the app needs to analyze/download an item ("page" = the tab itself, via the site
+// extractor; "page|<address>" = another page, e.g. the TikTok video playing in the feed)
 async function requestFor(tabId, id) {
   const tab = await chrome.tabs.get(tabId);
-  if (id === "page") {
-    return { url: tab.url, kind: "page", page_url: tab.url, title: "", referer: "", user_agent: navigator.userAgent };
+  if (id === "page" || id.startsWith("page|")) {
+    const url = id.slice(5) || tab.url;
+    return { url, kind: "page", page_url: url, title: "", referer: "", user_agent: navigator.userAgent };
   }
   const item = (await getItems(tabId)).find((x) => x.id === id);
   if (!item) throw new Error("This stream is no longer listed — reload the page.");

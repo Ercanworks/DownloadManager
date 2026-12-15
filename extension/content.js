@@ -264,7 +264,7 @@
     clearTimeout(hideTimer);
     pop.hidden = false;
     place();
-    await mgRenderPanel(pop, null, close, mgVideoHint(video));   // null → the background uses this tab
+    await mgRenderPanel(pop, null, close, mgVideoHint(mgVideoFacts(video)));   // null → the background uses this tab
     if (!open) return;
     const foot = mgEl("div", "mg-foot");
     const hideHere = mgEl("button", "mg-link", "Don't show on this site");

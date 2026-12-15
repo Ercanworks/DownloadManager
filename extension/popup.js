@@ -30,18 +30,20 @@ async function initSettings(tab) {
   refresh();
 }
 
-// The video most on screen (a playing one first), in any frame of the tab: { poster, currentSrc }.
+// The video most on screen (a playing one first), in any frame of the tab (mgVideoFacts,
+// from panel.js, which the page's content scripts share with this injected function).
 async function shownVideo(tabId) {
   const found = await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
     func: () => {
+      if (typeof mgVideoFacts !== "function") return null;   // page opened before the extension
       let best = null;
       for (const v of document.querySelectorAll("video")) {
         const r = v.getBoundingClientRect();
         const area = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) *
           Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
         const score = area * (v.paused ? 1 : 4);
-        if (area && (!best || score > best.score)) best = { score, poster: v.poster, currentSrc: v.currentSrc };
+        if (area && (!best || score > best.score)) best = { score, ...mgVideoFacts(v) };
       }
       return best;
     },
