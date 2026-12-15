@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Download Manager",
-  "version": "2.5.7",
+  "version": "2.5.8",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtuFHHksgL3lU7+x9mGbaZToAzCP0kGrwVHE8Bp3+/osRvaakwG7SdOAIJuaq4j9m5bWaq1j9Kdi02hK1ZumHXe1DQx8u2k5+vap62+YLnfXewur2TwkawRuAGLuwEAsvJGJR5f5WJy6Y6CvU3g+XEbBGNQLUdVVLPpJPVjaSeI3Zgo+S52sJBqe7iHJMW9G32JfPiRlA46blYbgH75iMU9tut4AIEub3r0XdbQLjmmZ1Ldog+z5G8qJ+DiNtFPusE+vuZ31V4LWeonxzU9NUPMb6iMV55zvUslIYJ6XqrWlu51ChjwsmTt1zJjpSTgMF/izBcnZs90N4xAmf45e8IwIDAQAB",
   "description": "Takes over downloads and video from the browser and sends them to Download Manager.",
   "permissions": [
