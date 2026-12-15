@@ -28,12 +28,26 @@ function mgEl(tag, cls, text) {
 
 const MG_SHORT_CLIP = 60;   // seconds: ads and previews are not offered
 
-// What the page tells about a <video>: its poster and address, and on TikTok the address of
-// its own page (the feed stays on /foryou and plays blob: addresses; the player's wrapper
-// is "xgwrapper-0-<video id>").
+// What the page tells about a <video>: its poster and address, and on TikTok and Instagram
+// the address of its own page (both play blob: addresses from feeds the site extractor
+// cannot read).
 function mgVideoFacts(v) {
-  const id = /(^|\.)tiktok\.com$/.test(location.hostname) && v.closest("[id^='xgwrapper-']")?.id.match(/-(\d{15,})$/);
-  return { poster: v.poster, currentSrc: v.currentSrc, page: id ? `https://www.tiktok.com/@/video/${id[1]}` : "" };
+  return { poster: v.poster, currentSrc: v.currentSrc, page: mgVideoPage(v) };
+}
+
+function mgVideoPage(v) {
+  const host = location.hostname;
+  if (/(^|\.)tiktok\.com$/.test(host)) {   // the player's wrapper is "xgwrapper-0-<video id>"
+    const id = v.closest("[id^='xgwrapper-']")?.id.match(/-(\d{15,})$/);
+    return id ? `https://www.tiktok.com/@/video/${id[1]}` : "";
+  }
+  if (/(^|\.)instagram\.com$/.test(host)) {   // feed: the post's own link; reels and posts: the address
+    const post = /\/(?:p|reels?|tv)\/([\w-]+)/;
+    const link = v.closest("article")?.querySelector("a[href*='/p/'], a[href*='/reel/']")?.getAttribute("href");
+    const code = link?.match(post)?.[1] || location.pathname.match(post)?.[1];
+    return code ? `https://www.instagram.com/p/${code}/` : "";
+  }
+  return "";
 }
 
 // What ties a video (mgVideoFacts) to its stream: long numbers in its poster and address

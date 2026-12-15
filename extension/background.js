@@ -42,6 +42,8 @@ chrome.webRequest.onHeadersReceived.addListener((d) => {
   let size = 0;
   if (!isManifest) {
     if (SEGMENT_RE.test(url.pathname) || /mp2t/i.test(ct)) return;
+    // Instagram/Facebook play DASH tracks in byte ranges: one silent piece, never the video
+    if (url.searchParams.has("bytestart")) return;
     if (!MEDIA_CT.test(ct) && !FILE_RE.test(url.pathname)) return;
     const range = header("content-range").match(/\/(\d+)$/);
     size = range ? Number(range[1]) : Number(header("content-length")) || 0;
