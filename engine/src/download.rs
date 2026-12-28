@@ -445,7 +445,7 @@ fn size_text(n: u64) -> String {
 /// (about 1.7 s per 3 GB on an SSD), while that connection holds the parts lock.
 /// File systems without sparse files (FAT32, exFAT) just ignore it.
 #[cfg(windows)]
-fn make_sparse(file: &File) {
+pub(crate) fn make_sparse(file: &File) {
     use std::os::windows::io::AsRawHandle;
     const FSCTL_SET_SPARSE: u32 = 0x0009_00C4;
     let mut returned = 0u32;
@@ -465,7 +465,7 @@ fn make_sparse(file: &File) {
 }
 
 #[cfg(not(windows))]
-fn make_sparse(_file: &File) {}
+pub(crate) fn make_sparse(_file: &File) {}
 
 /// Strong ETag, else Last-Modified (a weak ETag is not allowed in If-Range).
 fn validator_of(resp: &Response) -> Option<String> {
@@ -852,7 +852,7 @@ async fn stream_into(ctx: &Ctx, me: u32, idx: usize, resp: Response) -> Result<(
     }
 }
 
-fn write_all_at(file: &File, mut buf: &[u8], mut offset: u64) -> std::io::Result<()> {
+pub(crate) fn write_all_at(file: &File, mut buf: &[u8], mut offset: u64) -> std::io::Result<()> {
     while !buf.is_empty() {
         #[cfg(windows)]
         let n = std::os::windows::fs::FileExt::seek_write(file, buf, offset)?;

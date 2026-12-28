@@ -654,6 +654,72 @@ async fn download_all(ctx: &Ctx<'_>, track: usize, pl: &MediaPlaylist, dir: &Pat
     Ok(files)
 }
 
+/// Downloads the byte ranges of one file (`ranged`) straight to their places in `file`: no
+/// file per range and nothing to join. `done` holds one byte per range, 1 = saved (written
+/// after its data), so a paused download continues.
+async fn download_in_place(ctx: &Ctx<'_>, track: usize, pl: &MediaPlaylist, file: &Path, done: &Path, connections: usize, first_part: usize) -> Result<(), Fail> {
+    let err = |e: std::io::Error| Fail::Error(format!("Cannot write to disk: {e}"));
+    let size: u64 = pl.segments.iter().filter_map(|s| s.range.as_ref()).map(|r| r.len).sum();
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    // Marks without their file (or with another one) mean nothing.
+    let kept = std::fs::metadata(file).is_ok_and(|m| m.len() == size);
+    let mut saved = if kept { std::fs::read(done).unwrap_or_default() } else { Vec::new() };
+    saved.resize(pl.segments.len(), 0);
+    std::fs::write(done, &saved).map_err(err)?;
+    let open = |path: &Path| std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(path).map_err(err);
+    let (data_file, done_file) = (open(file)?, open(done)?);
+    if !kept {
+        crate::download::make_sparse(&data_file);
+        data_file.set_len(size).map_err(err)?;
+    }
+    let (data_file, done_file) = (&data_file, &done_file);
+    stream::iter(pl.segments.iter().zip(saved).enumerate().map(Ok::<_, Fail>))
+        .try_for_each_concurrent(connections.max(1), |(i, (seg, saved))| async move {
+            let part = Some(first_part + i);
+            let Some(range) = &seg.range else { return Err(Fail::Error("no byte range".into())) };
+            if saved == 1 {
+                ctx.part(part, |s, _| s.pos = s.end);
+                ctx.report(track, range.len, 0);
+                return Ok(());
+            }
+            let permit = ctx.slot().await?;
+            let fetched = ctx.fetch_segment(&seg.uri, Some(range), part).await;
+            ctx.release(permit);
+            let data = fetched?;
+            crate::download::write_all_at(data_file, &data, range.offset)
+                .and_then(|_| crate::download::write_all_at(done_file, &[1], i as u64))
+                .map_err(err)?;
+            ctx.report(track, range.len, range.len);
+            Ok(())
+        })
+        .await
+}
+
+/// Downloads one track into `dir` and returns its file(s), in order.
+async fn download_track(ctx: &Ctx<'_>, index: usize, track: &Track, dir: &Path, connections: usize, first_part: usize) -> Result<Vec<PathBuf>, Fail> {
+    if !track.in_place {
+        return download_all(ctx, index, &track.pl, dir, connections, first_part).await;
+    }
+    let file = dir.join(format!("track.{}", track.ext));
+    download_in_place(ctx, index, &track.pl, &file, &dir.join("done"), connections, first_part).await?;
+    Ok(vec![file])
+}
+
+/// One file of the track's segments: `out`, or the file that is already whole.
+async fn joined(track: &Track, mut files: Vec<PathBuf>, out: PathBuf, cancel: &CancellationToken) -> Result<PathBuf, Fail> {
+    if track.in_place {
+        return Ok(files.remove(0));
+    }
+    let cancel = cancel.clone();
+    blocking(move || {
+        concat(&files, &out, &cancel)?;
+        Ok(out)
+    })
+    .await
+}
+
 fn write_atomic(path: &Path, data: &[u8]) -> Result<(), Fail> {
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, path)).map_err(|e| Fail::Error(format!("Cannot write to disk: {e}")))
@@ -804,7 +870,7 @@ fn ranged(url: &Url, size: u64, chunk: u64) -> MediaPlaylist {
 /// Downloads direct file addresses (found by yt-dlp) with this downloader's parallel
 /// segments, resume and joining. A refusal fails at once: the address has expired.
 pub(crate) async fn run_direct(p: Params<'_>, video: DirectTrack, audio: Option<DirectTrack>, chunk: u64, progress: &Arc<MediaProgress>) -> HlsResult {
-    let track = |t: &DirectTrack| Track { pl: ranged(&t.url, t.size, chunk), variant: format!("{} {}", t.id, t.size), ext: t.ext.clone() };
+    let track = |t: &DirectTrack| Track { pl: ranged(&t.url, t.size, chunk), variant: format!("{} {} one file {chunk}", t.id, t.size), ext: t.ext.clone(), in_place: true };
     let (v, a) = (track(&video), audio.as_ref().map(track));
     let mut ctx = new_ctx(&p, progress);
     ctx.final_refusal = true;
@@ -878,6 +944,8 @@ struct Track {
     pl: MediaPlaylist,
     variant: String,
     ext: String,
+    /// Byte ranges of one file, written straight to their places in it.
+    in_place: bool,
 }
 
 async fn run_inner(p: &Params<'_>, progress: &Arc<MediaProgress>) -> Result<Outcome, Step> {
@@ -914,8 +982,8 @@ async fn run_inner(p: &Params<'_>, progress: &Arc<MediaProgress>) -> Result<Outc
     };
     // fMP4 segments (with an init segment) join into an .mp4, MPEG-TS into a .ts.
     let ext = |pl: &MediaPlaylist| if pl.init.is_some() { "mp4" } else { "ts" }.to_string();
-    let video = Track { ext: ext(&video), pl: video, variant };
-    let audio = audio.map(|a| Track { ext: ext(&a), pl: a, variant: String::new() });
+    let video = Track { ext: ext(&video), pl: video, variant, in_place: false };
+    let audio = audio.map(|a| Track { ext: ext(&a), pl: a, variant: String::new(), in_place: false });
     finish(p, &mut ctx, video, audio, progress).await
 }
 
@@ -961,34 +1029,18 @@ async fn finish(p: &Params<'_>, ctx: &mut Ctx<'_>, video: Track, audio: Option<T
         *crate::download::lock(&progress.active) = vec![false; segs.len()];
         *crate::download::lock(&progress.segments) = segs;
     }
-    let vfiles = download_all(ctx, 0, &video.pl, &p.parts.join("v"), p.connections, 0).await?;
+    let vfiles = download_track(ctx, 0, &video, &p.parts.join("v"), p.connections, 0).await?;
     let afiles = match &audio {
-        Some(a) => Some(download_all(ctx, 1, &a.pl, &p.parts.join("a"), p.connections, video.pl.segments.len()).await?),
+        Some(a) => Some(download_track(ctx, 1, a, &p.parts.join("a"), p.connections, video.pl.segments.len()).await?),
         None => None,
     };
 
     // All data is in: show "joining" instead of a falling speed while the file is put together.
     progress.joining.store(true, Ordering::Relaxed);
     progress.connections.store(0, Ordering::Relaxed);
-    let vjoined = p.parts.join(format!("video.{}", video.ext));
-    let cancel = p.cancel.clone();
-    let vjoined = blocking(move || {
-        concat(&vfiles, &vjoined, &cancel)?;
-        Ok(vjoined)
-    })
-    .await?;
+    let vjoined = joined(&video, vfiles, p.parts.join(format!("video.{}", video.ext)), p.cancel).await?;
     let ajoined = match (&audio, afiles) {
-        (Some(a), Some(files)) => {
-            let path = p.parts.join(format!("audio.{}", a.ext));
-            let cancel = p.cancel.clone();
-            Some(
-                blocking(move || {
-                    concat(&files, &path, &cancel)?;
-                    Ok(path)
-                })
-                .await?,
-            )
-        }
+        (Some(a), Some(files)) => Some(joined(a, files, p.parts.join(format!("audio.{}", a.ext)), p.cancel).await?),
         _ => None,
     };
 
@@ -1116,6 +1168,78 @@ mod tests {
         let r = concat(&[seg, dir.join("missing.seg")], &out, &CancellationToken::new());
         assert!(matches!(r, Err(Fail::Error(e)) if e.starts_with("Cannot write to disk")));
         assert!(!out.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Serves `data` in byte ranges (one request per connection) and counts the requests.
+    fn range_server(data: Arc<Vec<u8>>, delay: Duration) -> (Url, Arc<AtomicUsize>) {
+        use std::io::{BufRead, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = Url::parse(&format!("http://{}/f", listener.local_addr().unwrap())).unwrap();
+        let count = Arc::new(AtomicUsize::new(0));
+        let requests = count.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let (mut conn, data, requests) = (conn.unwrap(), data.clone(), requests.clone());
+                std::thread::spawn(move || {
+                    let lines = std::io::BufReader::new(conn.try_clone().unwrap()).lines();
+                    let head: Vec<String> = lines.map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
+                    let range = head.iter().find_map(|l| l.to_ascii_lowercase().strip_prefix("range: bytes=").map(str::to_string)).unwrap();
+                    let (from, to) = range.split_once('-').unwrap();
+                    let (from, to): (usize, usize) = (from.parse().unwrap(), to.parse().unwrap());
+                    requests.fetch_add(1, Ordering::SeqCst);
+                    std::thread::sleep(delay);
+                    let _ = write!(conn, "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{to}/{}\r\nConnection: close\r\n\r\n", to - from + 1, data.len());
+                    let _ = conn.write_all(&data[from..=to]);
+                });
+            }
+        });
+        (url, count)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ranges_go_into_one_file_and_continue_after_a_pause() {
+        let dir = temp_dir("inplace");
+        let data: Arc<Vec<u8>> = Arc::new((0..100_003u32).map(|i| (i * 7 % 251) as u8).collect());
+        let (url, requests) = range_server(data.clone(), Duration::from_millis(60));
+        let pl = ranged(&url, data.len() as u64, 5_000); // 21 ranges, the last one short
+        let (file, done) = (dir.join("v").join("track.mp4"), dir.join("v").join("done"));
+        let (client, req) = (Client::new(), MediaRequest::default());
+        let run = |cancel: CancellationToken| {
+            let (client, req, dir, pl, file, done) = (&client, &req, &dir, &pl, &file, &done);
+            async move {
+                let progress = MediaProgress::default();
+                let p = Params { client, req, cancel: &cancel, timeout: Duration::from_secs(5), connections: 3, parts: dir, log: None, rotating: false, dir, limiter: Default::default() };
+                let r = download_in_place(&new_ctx(&p, &progress), 0, pl, file, done, 3, 0).await;
+                (r, progress.downloaded.load(Ordering::Relaxed))
+            }
+        };
+        let marks = || std::fs::read(&done).unwrap().iter().filter(|b| **b == 1).count();
+
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(280)).await;
+            stop.cancel();
+        });
+        assert!(matches!(run(cancel).await.0, Err(Fail::Cancelled)));
+        let saved = marks();
+        assert!(saved > 0 && saved < 21, "{saved}");
+
+        requests.store(0, Ordering::SeqCst);
+        let (r, downloaded) = run(CancellationToken::new()).await;
+        assert!(r.is_ok());
+        assert_eq!(requests.load(Ordering::SeqCst), 21 - saved, "saved ranges were fetched again");
+        assert_eq!(downloaded, data.len() as u64);
+        assert!(std::fs::read(&file).unwrap() == *data, "the file differs");
+        assert_eq!(std::fs::read_dir(dir.join("v")).unwrap().count(), 2);
+
+        // Without the file its marks do not count.
+        std::fs::remove_file(&file).unwrap();
+        requests.store(0, Ordering::SeqCst);
+        assert!(run(CancellationToken::new()).await.0.is_ok());
+        assert_eq!(requests.load(Ordering::SeqCst), 21);
+        assert!(std::fs::read(&file).unwrap() == *data);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
