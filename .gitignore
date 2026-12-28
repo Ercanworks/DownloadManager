@@ -2,7 +2,7 @@ target/
 release/
 extension.zip
 
-# Binaries that are downloaded or built (see README)
+# Binaries that are downloaded or built (see DEVELOPMENT.md)
 bin/*.exe
 bin/python/
 build-tools/src/
