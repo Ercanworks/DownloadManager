@@ -970,6 +970,29 @@ fn recent_analysis(url: &str) -> Option<PathBuf> {
     (at.elapsed() < ANALYSIS_REUSE && path.is_file()).then(|| path.clone())
 }
 
+/// The formats a quality menu's selector ("299+ba[ext=m4a]/...") picks from an analysis, without
+/// starting yt-dlp. None = another kind of selector, or its first choice is not there.
+fn pick_formats(info: &Value, selector: &str) -> Option<Vec<Value>> {
+    let first = selector.split('/').next()?;
+    let (id, audio) = first.split_once('+').map_or((first, None), |(id, audio)| (id, Some(audio)));
+    let formats = info["formats"].as_array()?;
+    let video = formats.iter().find(|f| text(f, "format_id") == id && f["has_drm"] != true)?;
+    let Some(audio) = audio else { return Some(vec![video.clone()]) };
+    let ext = match audio {
+        "ba" => None,
+        "ba[ext=m4a]" => Some("m4a"),
+        _ => return None,
+    };
+    if text(video, "acodec") != "none" {
+        return None;
+    }
+    // yt-dlp lists the formats from worst to best.
+    let sound = formats.iter().rev().find(|f| {
+        text(f, "vcodec") == "none" && !matches!(text(f, "acodec"), "none" | "") && f["has_drm"] != true && ext.is_none_or(|e| text(f, "ext") == e)
+    })?;
+    Some(vec![video.clone(), sound.clone()])
+}
+
 /// `fresh`: ask YouTube even when a recent analysis is there (its addresses were refused).
 async fn direct_tracks(job: &MediaJob, proxy: Option<&str>, fresh: bool) -> Result<(crate::hls::DirectTrack, Option<crate::hls::DirectTrack>, String, String), String> {
     let mut args = args!["-J", "--no-warnings", "-f", video_selector(&job.req)];
@@ -978,27 +1001,38 @@ async fn direct_tracks(job: &MediaJob, proxy: Option<&str>, fresh: bool) -> Resu
         wait_for_analysis(&job.req.url, Duration::from_secs(20)).await;
     }
     let saved = if fresh { None } else { recent_analysis(&job.req.url) };
-    let _temps = match &saved {
-        // Only the format choice: no network, no cookies or proxy needed.
-        Some(path) => {
-            args.extend(args!["--load-info-json", path]);
-            TempFiles(Vec::new())
-        }
+    let picked = saved.as_ref().and_then(|path| {
+        let info: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+        let formats = pick_formats(&info, &video_selector(&job.req))?;
+        Some((info, formats))
+    });
+    let (info, formats) = match picked {
+        Some(p) => p,
         None => {
-            if let Some(p) = proxy {
-                args.extend(args!["--proxy", p]);
-            }
-            common_args(&mut args, &job.req, job.req.impersonate)
+            let _temps = match &saved {
+                // Only the format choice: no network, no cookies or proxy needed.
+                Some(path) => {
+                    args.extend(args!["--load-info-json", path]);
+                    TempFiles(Vec::new())
+                }
+                None => {
+                    if let Some(p) = proxy {
+                        args.extend(args!["--proxy", p]);
+                    }
+                    common_args(&mut args, &job.req, job.req.impersonate)
+                }
+            };
+            let (code, lines) = crate::ytdlp::output(args, Duration::from_secs(90)).await?;
+            let info: Value = lines
+                .iter()
+                .find(|l| l.starts_with('{'))
+                .filter(|_| code == 0)
+                .and_then(|l| serde_json::from_str(l).ok())
+                .ok_or_else(|| error_line(&lines.join("\n")))?;
+            let formats = info["requested_formats"].as_array().cloned().unwrap_or_else(|| vec![info.clone()]);
+            (info, formats)
         }
     };
-    let (code, lines) = crate::ytdlp::output(args, Duration::from_secs(90)).await?;
-    let info: Value = lines
-        .iter()
-        .find(|l| l.starts_with('{'))
-        .filter(|_| code == 0)
-        .and_then(|l| serde_json::from_str(l).ok())
-        .ok_or_else(|| error_line(&lines.join("\n")))?;
-    let formats = info["requested_formats"].as_array().cloned().unwrap_or_else(|| vec![info.clone()]);
     let mut tracks = Vec::new();
     for f in &formats {
         let url = Some(f).filter(|f| text(f, "protocol") == "https").and_then(|f| reqwest::Url::parse(text(f, "url")).ok());
@@ -1219,6 +1253,25 @@ async fn run_once(job: &MediaJob, progress: &Arc<MediaProgress>, container: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_selectors_pick_like_yt_dlp() {
+        let info = json!({ "formats": [
+            { "format_id": "139", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5" },
+            { "format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2" },
+            { "format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus" },
+            { "format_id": "sb0", "ext": "mhtml", "vcodec": "none", "acodec": "none" },
+            { "format_id": "18", "ext": "mp4", "vcodec": "avc1", "acodec": "mp4a.40.2" },
+            { "format_id": "299", "ext": "mp4", "vcodec": "avc1", "acodec": "none" },
+        ] });
+        let ids = |s: &str| pick_formats(&info, s).map(|f| f.iter().map(|f| text(f, "format_id").to_string()).collect::<Vec<_>>());
+        assert_eq!(ids("299+ba[ext=m4a]/299+ba/299").unwrap(), ["299", "140"]);
+        assert_eq!(ids("299+ba/299").unwrap(), ["299", "251"]);
+        assert_eq!(ids("18").unwrap(), ["18"]);
+        assert_eq!(ids("18+ba/18"), None);
+        assert_eq!(ids("137+ba/137"), None);
+        assert_eq!(ids("bv*[height<=720]+ba/b[height<=720]/bv*+ba/b"), None);
+    }
 
     #[test]
     fn video_codec_names() {

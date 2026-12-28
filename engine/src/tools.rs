@@ -97,16 +97,6 @@ impl ProcessGroup {
 }
 
 #[cfg(windows)]
-impl ProcessGroup {
-    pub fn add_std(&self, child: &std::process::Child) {
-        use std::os::windows::io::AsRawHandle;
-        unsafe {
-            windows_sys::Win32::System::JobObjects::AssignProcessToJobObject(self.handle, child.as_raw_handle() as _);
-        }
-    }
-}
-
-#[cfg(windows)]
 impl Drop for ProcessGroup {
     fn drop(&mut self) {
         unsafe {

@@ -136,10 +136,8 @@ pub fn spawn_ytdlp_update(data_dir: std::path::PathBuf) {
         if fresh {
             return;
         }
-        // The resident yt-dlp (worker) and yt-dlp.exe, which stands in when the worker is missing.
-        let worker_ok = engine::update_ytdlp_worker().is_ok();
         let exe_ok = engine::yt_dlp_path().is_none_or(|exe| Command::new(exe).arg("-U").creation_flags(NO_WINDOW).output().is_ok_and(|o| o.status.success()));
-        if worker_ok && exe_ok {
+        if exe_ok {
             let _ = std::fs::write(&marker, b"");
         }
     });

@@ -434,7 +434,6 @@ fn main() {
             apply_autostart(engine.settings().start_with_windows);
             services::spawn_scheduler(handle.clone(), engine.clone());
             services::spawn_clipboard(handle.clone(), engine.clone());
-            engine::warm_ytdlp();
             services::spawn_ytdlp_update(data_dir.clone());
             app.manage(App { engine, bridge });
             // A test copy (own port) has no tray icon: it is stopped from outside, and Windows

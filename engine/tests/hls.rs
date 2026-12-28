@@ -296,10 +296,10 @@ async fn refused_segments_go_to_ytdlp() {
     assert!(log.contains("HTTP 403"), "fallback not logged: {log}");
 }
 
-/// yt-dlp through the resident worker: an analysis starts at once (yt-dlp.exe needs ~2 s
-/// just to start), and a download pauses (cancel) and continues to a file with a Turkish name.
+/// The second analysis goes to a yt-dlp.exe that is already loaded, so it starts sooner,
+/// and a download pauses (cancel) and continues to a file with a Turkish name.
 #[tokio::test(flavor = "multi_thread")]
-async fn ytdlp_runs_through_the_resident_worker() {
+async fn ytdlp_analysis_pause_and_resume() {
     if !have("ffmpeg") || !have("ffprobe") {
         eprintln!("ffmpeg not installed, skipped");
         return;

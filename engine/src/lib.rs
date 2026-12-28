@@ -25,5 +25,4 @@ pub use manager::Manager;
 pub use media::{Cookie, MediaRequest};
 pub use rotator::status as proxy_status;
 pub use tools::yt_dlp as yt_dlp_path;
-pub use ytdlp::{update_worker as update_ytdlp_worker, warm as warm_ytdlp};
 pub use types::{site_excepted, AddRequest, DownloadInfo, Event, Queue, Schedule, Seg, Settings, SiteFolder, State};

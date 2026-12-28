@@ -43,8 +43,6 @@
       "../bin/yt-dlp.exe": "bin/yt-dlp.exe",
       "../bin/ffmpeg.exe": "bin/ffmpeg.exe",
       "../bin/ffprobe.exe": "bin/ffprobe.exe",
-      "../bin/ytdlp_worker.py": "bin/ytdlp_worker.py",
-      "../bin/python/": "bin/python/",
       "../bin/yt-dlp-plugins/downloadmanager/yt_dlp_plugins/extractor/*.py": "bin/yt-dlp-plugins/downloadmanager/yt_dlp_plugins/extractor/",
       "../extension/*": "extension/",
       "../extension/icons/*": "extension/icons/"
@@ -52,7 +50,8 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer.nsh"
       }
     }
   },
