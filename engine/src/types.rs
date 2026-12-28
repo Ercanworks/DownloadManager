@@ -112,6 +112,9 @@ pub struct DownloadInfo {
     pub segments: Vec<Seg>,
     /// Aligned with `segments`: a connection is receiving data for that segment.
     pub active: Vec<bool>,
+    /// The own video downloader's connections in this run: bytes each has received, and
+    /// whether it is receiving now. Empty for other downloads.
+    pub lanes: Vec<(u64, bool)>,
     /// All data is in; the parts (video and audio) are being joined into the file.
     pub joining: bool,
     pub created_at: i64,

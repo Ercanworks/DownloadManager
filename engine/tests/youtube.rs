@@ -116,6 +116,8 @@ async fn youtube_details_show_parts_under_a_speed_limit() {
     eprintln!("parts {} connections {} downloaded {} total {:?}", d.segments.len(), d.connections, d.downloaded, d.total);
     // 257.6 MB video in 10 MB parts (25) + the audio's parts; together exactly the total.
     assert!(d.segments.len() >= 26, "{}", d.segments.len());
+    // The details list the connections, not the parts.
+    assert!((1..=8).contains(&d.lanes.len()), "{:?}", d.lanes);
     assert_eq!(d.total, Some(d.segments.iter().map(|s| s.end - s.start).sum()));
     assert!(d.downloaded < 20 << 20, "the limit is not applied: {}", d.downloaded);
     m.pause(id);

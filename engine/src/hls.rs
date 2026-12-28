@@ -355,6 +355,23 @@ impl Ctx<'_> {
         self.fetch_as(url, range, true, part).await
     }
 
+    /// Takes the first free row of the shown connections.
+    fn take_lane(&self) -> usize {
+        let mut lanes = crate::download::lock(&self.progress.lanes);
+        let i = lanes.iter().position(|(_, busy)| !busy).unwrap_or(lanes.len());
+        if i == lanes.len() {
+            lanes.push((0, true));
+        }
+        lanes[i].1 = true;
+        i
+    }
+
+    fn lane(&self, lane: Option<usize>, f: impl FnOnce(&mut (u64, bool))) {
+        if let Some(l) = crate::download::lock(&self.progress.lanes).get_mut(lane.unwrap_or(usize::MAX)) {
+            f(l);
+        }
+    }
+
     /// Changes one shown part (nothing when the parts are not shown).
     fn part(&self, part: Option<usize>, f: impl FnOnce(&mut crate::types::Seg, &mut bool)) {
         let Some(i) = part else { return };
@@ -393,6 +410,7 @@ impl Ctx<'_> {
             }
             // Bytes of this try already shown in the progress (taken back when it ends).
             let shown = AtomicU64::new(0);
+            let lane = segment.then(|| self.take_lane());
             if segment {
                 self.progress.connections.fetch_add(1, Ordering::Relaxed);
             }
@@ -429,6 +447,7 @@ impl Ctx<'_> {
                                 s.pos = (s.pos + chunk.len() as u64).min(s.end);
                                 *active = true;
                             });
+                            self.lane(lane, |l| l.0 += chunk.len() as u64);
                             self.publish();
                         }
                     }
@@ -442,6 +461,7 @@ impl Ctx<'_> {
             if segment {
                 self.progress.connections.fetch_sub(1, Ordering::Relaxed);
             }
+            self.lane(lane, |l| l.1 = false);
             // A finished segment's bytes stay shown until download_all has counted it.
             let failed = result.is_err();
             if failed {
@@ -994,6 +1014,7 @@ async fn finish(p: &Params<'_>, ctx: &mut Ctx<'_>, video: Track, audio: Option<T
         *crate::download::lock(&progress.title) = Some(t);
     }
     let ctx = &*ctx;
+    crate::download::lock(&progress.lanes).clear();
 
     // Segments kept from an earlier run belong to the same playlist only if the count matches
     // (after the link was refreshed the server may cut the video differently) and, for the

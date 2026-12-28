@@ -63,21 +63,28 @@ function render() {
   if (details) {
     drawSegments($('#p-seg'), d);
     const body = $('#p-conns');
-    // Working connections first, then unfinished parts, then finished ones.
-    const rank = (x) => (x.active ? 0 : x.s.pos < x.s.end ? 1 : 2);
-    const segs = d.segments.map((s, i) => ({ s, i, active: d.active[i] })).sort((a, b) => rank(a) - rank(b) || a.i - b.i);
-    const rowsWanted = segs.length;
+    // One row per connection. A video's 10 MB requests are not listed one by one.
+    let rows;
+    if (d.video) {
+      rows = d.lanes.map(([bytes, active], i) => ({ i, bytes, info: active ? 'Receiving data…' : running ? 'Waiting' : 'Stopped' }));
+    } else {
+      // Working connections first, then unfinished parts, then finished ones.
+      const rank = (x) => (x.active ? 0 : x.s.pos < x.s.end ? 1 : 2);
+      rows = d.segments.map((s, i) => ({ s, i, active: d.active[i] })).sort((a, b) => rank(a) - rank(b) || a.i - b.i)
+        .map(({ s, i, active }) => ({ i, bytes: s.pos - s.start, info: s.pos >= s.end ? 'Complete' : active ? 'Receiving data…' : running ? 'Waiting' : 'Stopped' }));
+    }
+    const rowsWanted = rows.length;
     while (body.children.length < rowsWanted) {
       const tr = document.createElement('tr');
       tr.innerHTML = '<td class="num"></td><td class="num"></td><td></td>';
       body.appendChild(tr);
     }
     while (body.children.length > rowsWanted) body.lastElementChild.remove();
-    segs.forEach(({ s, i, active }, n) => {
+    rows.forEach(({ i, bytes, info }, n) => {
       const c = body.children[n].children;
       setText(c[0], String(i + 1));
-      setText(c[1], fmtBytes(s.pos - s.start, 2));
-      setText(c[2], s.pos >= s.end ? 'Complete' : active ? 'Receiving data…' : running ? 'Waiting' : 'Stopped');
+      setText(c[1], fmtBytes(bytes, 2));
+      setText(c[2], info);
     });
   }
 }

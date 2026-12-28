@@ -724,6 +724,8 @@ pub struct MediaProgress {
     /// and which of them a connection is receiving.
     pub segments: Mutex<Vec<crate::types::Seg>>,
     pub active: Mutex<Vec<bool>>,
+    /// Connections of the own downloader: bytes received so far, receiving now.
+    pub lanes: Mutex<Vec<(u64, bool)>>,
     /// Requests receiving data now (own downloader).
     pub connections: std::sync::atomic::AtomicUsize,
     /// Downloading is over; the parts are being joined (own downloader or yt-dlp's merger).
@@ -1109,6 +1111,7 @@ async fn run_once(job: &MediaJob, progress: &Arc<MediaProgress>, container: &str
     progress.connections.store(0, Ordering::Relaxed);
     crate::download::lock(&progress.segments).clear();
     crate::download::lock(&progress.active).clear();
+    crate::download::lock(&progress.lanes).clear();
     let parts = parts_dir(&job.parts_root, job.id, job.created_at);
     // yt-dlp finishes into its own folder; the file is then moved to the download folder
     // under a free name (yt-dlp would skip a download whose name already exists there).

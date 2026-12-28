@@ -162,6 +162,7 @@ fn info(item: &Item) -> DownloadInfo {
     let mut total = r.total;
     let mut file_name = r.file_name.clone();
     let mut active = Vec::new();
+    let mut lanes = Vec::new();
     let mut joining = false;
     let (downloaded, segments, connections, speed) = match &item.run {
         Some(Running { shared: Some(s), speed, .. }) => {
@@ -175,6 +176,7 @@ fn info(item: &Item) -> DownloadInfo {
                 file_name = title;
             }
             active = lock(&m.active).clone();
+            lanes = lock(&m.lanes).clone();
             joining = m.joining.load(Ordering::Relaxed);
             let downloaded = m.downloaded.load(Ordering::Relaxed);
             // yt-dlp does not report its connections: one while data comes in.
@@ -210,6 +212,7 @@ fn info(item: &Item) -> DownloadInfo {
         connections,
         segments,
         active,
+        lanes,
         joining,
         created_at: r.created_at,
         completed_at: r.completed_at,
